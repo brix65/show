@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الطلبيات</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f3f4f6;
+            --text: #1f2937;
+        }
+
+        body { font-family: 'Cairo', sans-serif; background-color: var(--bg); margin: 0; color: var(--text); }
+
+        /* شاشة تسجيل الدخول */
+        #login-screen { height: 100vh; display: flex; justify-content: center; align-items: center; background: linear-gradient(135deg, #1e1e2f 0%, #2a2a40 100%); }
+        .login-box { background: white; padding: 40px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); text-align: center; width: 90%; max-width: 350px; }
+        .login-box h2 { margin-top: 0; color: var(--primary); }
+        .login-box input { width: 100%; padding: 12px; margin: 15px 0; border: 2px solid #ddd; border-radius: 8px; font-family: 'Cairo'; box-sizing: border-box; text-align: center; font-size: 16px; }
+        .login-box button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; font-family: 'Cairo'; }
+        #login-error { color: var(--danger); font-size: 14px; display: none; margin-top: 10px; font-weight: bold; }
+
+        /* لوحة التحكم الرئيسية */
+        #dashboard-screen { display: none; padding: 20px; max-width: 1000px; margin: 0 auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .header h1 { margin: 0; color: var(--primary); font-size: 24px; }
+        .stats { background: #eef2ff; color: var(--primary); padding: 10px 20px; border-radius: 10px; font-weight: bold; }
+
+        /* جدول البيانات */
+        .table-container { background: white; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        th, td { padding: 15px; border-bottom: 1px solid #eee; }
+        th { background: #f8fafc; font-weight: 800; color: #475569; }
+        tr:hover { background: #f1f5f9; }
+
+        /* الأزرار داخل الجدول */
+        .action-btn { padding: 8px 12px; border: none; border-radius: 6px; cursor: pointer; font-family: 'Cairo'; font-size: 13px; font-weight: bold; color: white; margin-right: 5px; }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .status-badge { padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .status-new { background: #fee2e2; color: #991b1b; }
+        .status-done { background: #d1fae5; color: #065f46; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2>لوحة التحكم</h2>
+        <input type="password" id="admin-password" placeholder="كلمة المرور">
+        <button onclick="checkPassword()">دخول</button>
+        <div id="login-error">كلمة المرور خاطئة!</div>
+    </div>
+</div>
+
+<div id="dashboard-screen">
+    <div class="header">
+        <h1>📦 إدارة الطلبيات</h1>
+        <div class="stats">إجمالي الطلبات: <span id="total-orders">0</span></div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>الاسم</th>
+                    <th>رقم الهاتف</th>
+                    <th>الولاية</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="orders-table-body">
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // إعدادات قاعدة بياناتك (commerce-e7146)
+    // ⚠️ استبدل YOUR_API_KEY و YOUR_APP_ID بالقيم الحقيقية وإلا فلن تظهر البيانات!
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY", // <--- ضع مفتاح الـ API هنا
+        authDomain: "commerce-e7146.firebaseapp.com",
+        databaseURL: "https://commerce-e7146-default-rtdb.firebaseio.com",
+        projectId: "commerce-e7146",
+        storageBucket: "commerce-e7146.firebasestorage.app",
+        messagingSenderId: "413230000748",
+        appId: "YOUR_APP_ID",   // <--- ضع معرف التطبيق هنا
+        measurementId: "G-545895103"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    function checkPassword() {
+        const passInput = document.getElementById('admin-password').value;
+        const errorMsg = document.getElementById('login-error');
+        
+        // كلمة المرور التي طلبتها
+        if (passInput === 'ghedir38') {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('dashboard-screen').style.display = 'block';
+            fetchOrders(); 
+        } else {
+            errorMsg.style.display = 'block';
+        }
+    }
+
+    function fetchOrders() {
+        const tableBody = document.getElementById('orders-table-body');
+        const totalBadge = document.getElementById('total-orders');
+
+        // جلب البيانات من عقدة "orders" كما حفظناها في صفحة الشراء
+        db.ref('orders').on('value', (snapshot) => {
+            tableBody.innerHTML = ''; 
+            let count = 0;
+            const data = snapshot.val();
+
+            if (data) {
+                const ordersArray = Object.keys(data).map(key => ({ id: key, ...data[key] }));
+                // ترتيب الطلبات من الأحدث للأقدم
+                ordersArray.sort((a, b) => b.orderDate - a.orderDate);
+
+                ordersArray.forEach(order => {
+                    count++;
+                    const date = new Date(order.orderDate).toLocaleString('ar-DZ');
+                    const isDone = order.status === 'contacted';
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td dir="ltr" style="text-align: right;">${date}</td>
+                        <td><strong>${order.customerName}</strong></td>
+                        <td dir="ltr" style="text-align: right;"><strong>${order.customerPhone}</strong></td>
+                        <td>${order.customerWilaya}</td>
+                        <td>
+                            <span class="status-badge ${isDone ? 'status-done' : 'status-new'}">
+                                ${isDone ? 'تم الاتصال ✅' : 'جديد 🔴'}
+                            </span>
+                        </td>
+                        <td>
+                            ${!isDone ? `<button class="action-btn btn-success" onclick="markAsContacted('${order.id}')">تم الاتصال</button>` : ''}
+                            <button class="action-btn btn-danger" onclick="deleteOrder('${order.id}')">حذف</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+            } else {
+                tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">لا توجد بيانات (لم يقم أحد بالشراء بعد أو الرابط غير مكتمل)</td></tr>';
+            }
+            totalBadge.innerText = count;
+        });
+    }
+
+    function markAsContacted(orderId) {
+        if(confirm('هل أتممت الاتصال بهذا الزبون؟')) {
+            db.ref('orders/' + orderId).update({ status: 'contacted' });
+        }
+    }
+
+    function deleteOrder(orderId) {
+        if(confirm('هل أنت متأكد من مسح هذه الطلبية؟')) {
+            db.ref('orders/' + orderId).remove();
+        }
+    }
+
+    // الدخول بالضغط على زر Enter
+    document.getElementById('admin-password').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') checkPassword();
+    });
+</script>
+
+</body>
+</html>
